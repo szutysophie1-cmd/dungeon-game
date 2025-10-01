@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>🧱 Terminal Dungeons</title>
+  <style>
+    body {
+      background-color: #0d0d0d;
+      color: #00ff99;
+      font-family: monospace;
+      display: flex;
+      justify-content: center;
+      padding: 20px;
+    }
+    #game {
+      white-space: pre;
+      font-size: 18px;
+      line-height: 1.2;
+      border: 2px solid #00ff99;
+      padding: 16px;
+      background-color: #000000;
+      max-width: 90vw;
+      max-height: 90vh;
+      overflow: auto;
+    }
+    .info {
+      margin-top: 12px;
+      color: #ffffff;
+    }
+  </style>
+</head>
+<body>
+  <div>
+    <div id="game"></div>
+    <div class="info">
+      <p><strong>Move:</strong> Arrow keys or WASD</p>
+      <p><strong>Legend:</strong> 🧍=You, 🟩=Floor, 🧟=Enemy, 💰=Gold, ❤️=Heal, 🚪=Exit</p>
+    </div>
+  </div>
+
+  <script>
+    const WIDTH = 20;
+    const HEIGHT = 12;
+
+    const TILE = {
+      FLOOR: '🟩',
+      PLAYER: '🧍',
+      ENEMY: '🧟',
+      TREASURE: '💰',
+      HEAL: '❤️',
+      EXIT: '🚪'
+    };
+
+    let gameState = {
+      player: { x: 1, y: 1, hp: 20, maxHp: 20, gold: 0, level: 1 },
+      level: 1,
+      map: [],
+      enemies: [],
+      treasures: [],
+      heals: [],
+      exit: { x: 0, y: 0 }
+    };
+
+    function initLevel() {
+      gameState.map = Array.from({ length: HEIGHT }, () =>
+        Array.from({ length: WIDTH }, () => TILE.FLOOR)
+      );
+
+      // Reset entities
+      gameState.enemies = [];
+      gameState.treasures = [];
+      gameState.heals = [];
+
+      // Player spawn
+      gameState.player.x = 1;
+      gameState.player.y = 1;
+
+      // Place enemies
+      for (let i = 0; i < 5 + gameState.level; i++) {
+        let pos = getRandomEmpty();
+        gameState.enemies.push(pos);
+      }
+
+      // Place treasures
+      for (let i = 0; i < 3; i++) {
+        let pos = getRandomEmpty();
+        gameState.treasures.push(pos);
+      }
+
+      // Place healing
+      for (let i = 0; i < 2; i++) {
+        let pos = getRandomEmpty();
+        gameState.heals.push(pos);
+      }
+
+      // Place exit
+      gameState.exit = getRandomEmpty();
+
+      draw();
+    }
+
+    function getRandomEmpty() {
+      let x, y;
+      do {
+        x = Math.floor(Math.random() * WIDTH);
+        y = Math.floor(Math.random() * HEIGHT);
+      } while (
+        (x === gameState.player.x && y === gameState.player.y) ||
+        gameState.enemies.some(e => e.x === x && e.y === y) ||
+        gameState.treasures.some(t => t.x === x && t.y === y) ||
+        gameState.heals.some(h => h.x === x && h.y === y) ||
+        (gameState.exit.x === x && gameState.exit.y === y)
+      );
+      return { x, y };
+    }
+
+    function draw() {
+      let output = '';
+
+      for (let y = 0; y < HEIGHT; y++) {
+        for (let x = 0; x < WIDTH; x++) {
+          if (x === gameState.player.x && y === gameState.player.y) {
+            output += TILE.PLAYER;
+          } else if (gameState.enemies.some(e => e.x === x && e.y === y)) {
+            output += TILE.ENEMY;
+          } else if (gameState.treasures.some(t => t.x === x && t.y === y)) {
+            output += TILE.TREASURE;
+          } else if (gameState.heals.some(h => h.x === x && h.y === y)) {
+            output += TILE.HEAL;
+          } else if (x === gameState.exit.x && y === gameState.exit.y) {
+            output += TILE.EXIT;
+          } else {
+            output += TILE.FLOOR;
+          }
+        }
+        output += '\n';
+      }
+
+      output += `\nLevel: ${gameState.level}  ❤️ HP: ${gameState.player.hp}/${gameState.player.maxHp}  💰 Gold: ${gameState.player.gold}`;
+      document.getElementById('game').textContent = output;
+    }
+
+    function move(dx, dy) {
+      const newX = gameState.player.x + dx;
+      const newY = gameState.player.y + dy;
+
+      if (newX < 0 || newX >= WIDTH || newY < 0 || newY >= HEIGHT) return;
+
+      // Enemy
+      const enemyIndex = gameState.enemies.findIndex(e => e.x === newX && e.y === newY);
+      if (enemyIndex !== -1) {
+        const damage = Math.floor(Math.random() * 5) + 2;
+        gameState.player.hp -= damage;
+        gameState.enemies.splice(enemyIndex, 1);
+        alert(`You fought an enemy and took ${damage} damage!`);
+      }
+
+      // Treasure
+      const treasureIndex = gameState.treasures.findIndex(t => t.x === newX && t.y === newY);
+      if (treasureIndex !== -1) {
+        const gold = Math.floor(Math.random() * 20) + 10;
+        gameState.player.gold += gold;
+        gameState.treasures.splice(treasureIndex, 1);
+        alert(`You found 💰 ${gold} gold!`);
+      }
+
+      // Heal
+      const healIndex = gameState.heals.findIndex(h => h.x === newX && h.y === newY);
+      if (healIndex !== -1) {
+        const heal = Math.floor(Math.random() * 10) + 5;
+        gameState.player.hp = Math.min(gameState.player.maxHp, gameState.player.hp + heal);
+        gameState.heals.splice(healIndex, 1);
+        alert(`You healed ❤️ ${heal} HP!`);
+      }
+
+      // Exit
+      if (newX === gameState.exit.x && newY === gameState.exit.y) {
+        gameState.level += 1;
+        gameState.player.maxHp += 5;
+        gameState.player.hp = gameState.player.maxHp;
+        alert("You advanced to the next dungeon level!");
+        initLevel();
+        return;
+      }
+
+      gameState.player.x = newX;
+      gameState.player.y = newY;
+
+      // Check for death
+      if (gameState.player.hp <= 0) {
+        alert("☠️ You died! Refresh to restart.");
+        document.removeEventListener('keydown', handleKeys);
+      }
+
+      draw();
+    }
+
+    function handleKeys(e) {
+      switch (e.key) {
+        case 'ArrowUp':
+        case 'w':
+          move(0, -1);
+          break;
+        case 'ArrowDown':
+        case 's':
+          move(0, 1);
+          break;
+        case 'ArrowLeft':
+        case 'a':
+          move(-1, 0);
+          break;
+        case 'ArrowRight':
+        case 'd':
+          move(1, 0);
+          break;
+      }
+    }
+
+    document.addEventListener('keydown', handleKeys);
+    initLevel();
+  </script>
+</body>
+</html>
